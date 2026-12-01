@@ -17,15 +17,12 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { GenerateInput, GenerateResponse } from './types';
 import { RefineInput, RefineResponse } from './types';
 import { AdjustToneInput, AdjustToneResponse } from './types';
 import { SelectChannelInput, SelectChannelResponse } from './types';
 import { ExportInput, ExportResponse } from './types';
-import { INestApplication } from '@nestjs/common';
 
-@ApiTags('write-outreach')
 @Controller('api/write-outreach')
 export class WriteOutreachController {
   private readonly logger = new Logger(WriteOutreachController.name);
@@ -40,14 +37,7 @@ export class WriteOutreachController {
 
   @Post('generate')
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Generate Email and LinkedIn outreach messages' })
-  @ApiResponse({ status: 201, description: 'Generation successful', type: GenerateResponse })
-  @ApiResponse({ status: 400, description: 'Invalid input' })
-  @ApiResponse({ status: 401, description: 'Unauthenticated' })
-  @ApiResponse({ status: 429, description: 'Rate limit exceeded' })
   async generate(@Body() body: GenerateInput, @Body('userId') userId: string): Promise<any> {
-    this.logger.log(`Generate request - user: ${userId}`);
-
     // Placeholder response - will be replaced with actual service call
     return {
       success: true,
@@ -63,17 +53,10 @@ export class WriteOutreachController {
 
   @Post(':id/refine')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Refine an existing message' })
-  @ApiResponse({ status: 200, description: 'Refinement successful' })
-  @ApiResponse({ status: 400, description: 'Invalid input' })
-  @ApiResponse({ status: 404, description: 'Generation not found' })
   async refine(
     @Param('id') generationId: string,
     @Body() body: RefineInput,
-    @Body('userId') userId: string,
   ): Promise<any> {
-    this.logger.log(`Refine request - generation: ${generationId}, user: ${userId}`);
-
     // TODO: Implement refine logic
     return {
       success: true,
@@ -89,17 +72,10 @@ export class WriteOutreachController {
 
   @Post(':id/adjust-tone')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Adjust tone of a specific channel' })
-  @ApiResponse({ status: 200, description: 'Tone adjustment successful' })
-  @ApiResponse({ status: 400, description: 'Invalid tone or input' })
-  @ApiResponse({ status: 404, description: 'Generation not found' })
   async adjustTone(
     @Param('id') generationId: string,
     @Body() body: AdjustToneInput,
-    @Body('userId') userId: string,
   ): Promise<any> {
-    this.logger.log(`Adjust tone request - generation: ${generationId}, user: ${userId}`);
-
     // TODO: Implement tone adjustment logic
     return {
       success: true,
@@ -115,23 +91,12 @@ export class WriteOutreachController {
 
   @Get('history')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'List user's generation history' })
-  @ApiQuery({ name: 'page', required: false, description: 'Page number' })
-  @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
-  @ApiQuery({ name: 'sortBy', required: false, description: 'Sort field' })
-  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order (ASC/DESC)' })
-  @ApiQuery({ name: 'filterCompany', required: false, description: 'Filter by company' })
-  @ApiQuery({ name: 'filterLeadName', required: false, description: 'Filter by lead name' })
   async history(
     @Query() query: any,
-    @Body('userId') userId: string,
   ): Promise<any> {
-    this.logger.log(`History request - user: ${userId}`);
-
     // TODO: Implement history listing
     const page = query.page || 1;
     const limit = query.limit || 20;
-
     return {
       success: true,
       data: {
@@ -152,15 +117,9 @@ export class WriteOutreachController {
 
   @Get('history/:id')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Get generation detail by ID' })
-  @ApiResponse({ status: 200, description: 'Generation detail retrieved' })
-  @ApiResponse({ status: 404, description: 'Generation not found' })
   async detail(
     @Param('id') generationId: string,
-    @Body('userId') userId: string,
   ): Promise<any> {
-    this.logger.log(`Generation detail request - id: ${generationId}, user: ${userId}`);
-
     // TODO: Implement generation detail retrieval
     return {
       success: true,
@@ -176,32 +135,12 @@ export class WriteOutreachController {
 
   @Patch(':id/select')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Select preferred channel' })
-  @ApiResponse({ status: 200, description: 'Channel selection persisted' })
-  @ApiResponse({ status: 400, description: 'Invalid channel' })
-  @ApiResponse({ status: 404, description: 'Generation not found' })
   async selectChannel(
     @Param('id') generationId: string,
     @Body() body: SelectChannelInput,
-    @Body('userId') userId: string,
   ): Promise<any> {
-    this.logger.log(`Select channel request - generation: ${generationId}, user: ${userId}`);
-
-    const { selectedChannel } = body;
-
-    // Validate channel
-    const validChannels: Channel[] = [Channel.Email, Channel.LinkedIn];
-    if (!validChannels.includes(selectedChannel as Channel)) {
-      return {
-        success: false,
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: 'selectedChannel must be "email" or "linkedin"',
-        },
-      };
-    }
-
     // TODO: Persist the channel selection
+    const { selectedChannel } = body;
     return {
       success: true,
       data: {
@@ -219,19 +158,10 @@ export class WriteOutreachController {
 
   @Get(':id/export')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Export generation content as TXT' })
-  @ApiQuery({ name: 'scope', required: false, enum: ['selected', 'both'], description: 'Export scope' })
-  @ApiQuery({ name: 'format', required: false, enum: ['txt'], description: 'Export format' })
-  @ApiResponse({ status: 200, description: 'File download', content: { 'text/plain': {} } })
-  @ApiResponse({ status: 404, description: 'Generation not found' })
-  @ApiResponse({ status: 403, description: 'Access denied' })
   async export(
     @Param('id') generationId: string,
-    @Query() query: { scope: string; format: string },
-    @Body('userId') userId: string,
+    @Query() query: { scope?: string; format?: string },
   ): Promise<any> {
-    this.logger.log(`Export request - generation: ${generationId}, user: ${userId}`);
-
     // TODO: Implement export logic
     return {
       success: true,

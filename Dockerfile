@@ -1,19 +1,16 @@
-# Use the official Node.js image as the base image
-FROM node:25.2.1
+# Use Node.js LTS version (20.x or 22.x)
+FROM node:20-alpine
+
 # Set working directory
 WORKDIR /app
 
 # Copy package.json and package-lock.json first to leverage Docker cache
 COPY package*.json ./
 
-# Install dependencies in the container
+# Install dependencies
 RUN npm install
 
-# # Rebuild bcrypt to match the Linux environment
-# RUN npm rebuild bcrypt --build-from-source
-
-
-# Rebuild native dependencies like bcrypt to match the container's environment
+# Rebuild native dependencies if needed
 RUN npm rebuild
 
 # Copy the rest of the application code

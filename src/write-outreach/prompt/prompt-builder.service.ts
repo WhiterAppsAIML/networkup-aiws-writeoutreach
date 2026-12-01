@@ -136,7 +136,7 @@ Return strictly structured JSON with the recommended channel:
 {
   "recommendedChannel": "email or linkedin"
 }
-`;
+`};
 
 /** Builds the refinement prompt for improving existing copy */
 export function buildRefinementPrompt(
@@ -188,7 +188,7 @@ export function getTargetWordCount(channel: Channel): { min: number; max: number
 /** Validates that the LLM response has the expected structure */
 export function validateGenerationResponse(
   response: unknown
-): response is GenerationResponse {
+): boolean {
   if (!response || typeof response !== 'object') return false;
 
   const obj = response as Record<string, unknown>;
@@ -212,25 +212,3 @@ export function validateGenerationResponse(
 
   return true;
 }
-
-/** Validates that the LLM response has the expected structure for a single channel */
-export function validateChannelContent(
-  content: unknown,
-  channel: Channel
-): content is { subject?: string; body?: string; message?: string; descriptor: string }
-{
-  if (!content || typeof content !== 'object') return false;
-
-  const obj = content as Record<string, unknown>;
-
-  if (channel === Channel.Email) {
-    if (!obj.subject || typeof obj.subject !== 'string') return false;
-    if (!obj.body || typeof obj.body !== 'string') return false;
-    if (!obj.descriptor || typeof obj.descriptor !== 'string') return false;
-    return true;
-  } else {
-    if (!obj.message || typeof obj.message !== 'string') return false;
-    if (!obj.descriptor || typeof obj.descriptor !== 'string') return false;
-    return true;
-  }
-}}}
