@@ -1,26 +1,20 @@
-# Use Node.js LTS version (20.x or 22.x)
-FROM node:20-alpine
-
-# Set working directory
+# Build stage: npm install creates a lockfile when the project has none yet.
+FROM node:20-alpine AS build
 WORKDIR /app
-
-# Copy package.json and package-lock.json first to leverage Docker cache
-COPY package*.json ./
-
-# Install dependencies
-RUN npm install
-
-# Rebuild native dependencies if needed
-RUN npm rebuild
-
-# Copy the rest of the application code
-COPY . .
-
-# Build the application
+COPY package.json ./
+RUN npm install --no-audit --no-fund
+COPY tsconfig.json ./
+COPY src ./src
 RUN npm run build
 
-# Expose the port the app will run on
+# Runtime stage: reuse the exact dependency lock resolved by the build stage.
+FROM node:20-alpine AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY package.json ./
+COPY --from=build /app/package-lock.json ./package-lock.json
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+COPY --from=build /app/dist ./dist
+USER node
 EXPOSE 3000
-
-# Start the application
-CMD ["npm", "run", "start:prod"]
+CMD ["node", "dist/app.js"]

@@ -33,7 +33,7 @@ export async function recommendChannel(
   prospectContext: { leadName: string; company: string; role: string },
   requestedTone: string,
 ): Promise<Channel> {
-  const tone = requestedTone.toLowerCase().replace(/\s+/g, '');
+  const tone = requestedTone.toLowerCase().replace(/[^a-z]/g, '');
 
   const { leadName, company, role } = prospectContext;
 

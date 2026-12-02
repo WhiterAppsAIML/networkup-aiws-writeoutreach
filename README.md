@@ -894,3 +894,13 @@ See the [LICENSE](LICENSE) file for full details.
 2. Add Docker to system PATH: `C:\Program Files\Docker\cli-plugins`
 3. Run: `docker compose build --no-cache` (may need network configuration)
 4. Alternative: Use `docker build -t writeoutreach-app .` directly
+
+## Docker setup
+
+See [README-DOCKER.md](README-DOCKER.md) for the Windows Docker Desktop setup, environment configuration, build/run commands, health checks, Postman/PowerShell example, and troubleshooting. Copy `.env.example` to `.env` before running Compose.
+
+## Security and deployment notes
+
+- The current utility does not include authentication. The `x-user-id` header is a development/testing partition key only; it is not proof of identity and must not be trusted for a public deployment. Integrate the host application's verified authentication middleware before exposing user-specific history or generation endpoints.
+- The database schema is created automatically at application startup. Existing databases created with an older schema may need a deliberate migration; `CREATE TABLE IF NOT EXISTS` does not retrofit existing tables or constraints.
+- The included unit tests cover tone parsing and channel recommendation. They are not live integration tests for Gemini, MySQL, Docker, or API authorization.

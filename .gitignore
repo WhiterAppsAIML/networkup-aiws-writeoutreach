@@ -1,24 +1,9 @@
-# Dependencies
 node_modules/
-package-lock.json
-
-# Environment variables
-.env
-
-# Build artifacts
 dist/
-*.tls
-
-# Logs
-logs/
+.env
 *.log
-
-# Runtime temp files
+logs/
 *.tmp
-
-# IDE specific
 .vscode/
 .idea/
-
-# Database specific
-*.sql.bak
+.DS_Store

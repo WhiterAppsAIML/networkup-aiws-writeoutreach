@@ -1,175 +1,64 @@
-// Write Outreach - Main Controller
-// ===============================
-// Handles all REST API endpoints for the Write Outreach utility.
-
 import {
-  Controller,
-  Post,
-  Get,
-  Body,
-  Param,
-  Query,
-  Patch,
-  HttpCode,
-  HttpStatus,
-  Logger,
-  BadRequestException,
-  NotFoundException,
-  ForbiddenException,
+  Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post, Query,
+  Res, BadRequestException,
 } from '@nestjs/common';
-import { GenerateInput, GenerateResponse } from './types';
-import { RefineInput, RefineResponse } from './types';
-import { AdjustToneInput, AdjustToneResponse } from './types';
-import { SelectChannelInput, SelectChannelResponse } from './types';
-import { ExportInput, ExportResponse } from './types';
+import { Response } from 'express';
+import { Channel, Tone } from './types';
+import { GenerationService } from './generation/generation.service';
 
 @Controller('api/write-outreach')
 export class WriteOutreachController {
-  private readonly logger = new Logger(WriteOutreachController.name);
+  constructor(private readonly generations: GenerationService) {}
 
-  constructor() {}
-
-  // =====================================================
-  // Generate Endpoint
-  // =====================================================
-  // POST /api/write-outreach/generate
-  // =====================================================
+  private userId(header?: string, bodyUserId?: string): string {
+    // This utility currently has no authentication module. Supply x-user-id for local integration;
+    // use a real authenticated identity before exposing it to the public internet.
+    return (header || bodyUserId || 'local-user').trim();
+  }
 
   @Post('generate')
   @HttpCode(HttpStatus.CREATED)
-  async generate(@Body() body: GenerateInput, @Body('userId') userId: string): Promise<any> {
-    // Placeholder response - will be replaced with actual service call
-    return {
-      success: true,
-      message: 'Generation endpoint placeholder',
-    };
+  generate(@Body() body: any, @Headers('x-user-id') headerUserId?: string) {
+    return this.generations.generate({ ...body, userId: this.userId(headerUserId, body?.userId) });
   }
-
-  // =====================================================
-  // Refine Endpoint
-  // =====================================================
-  // POST /api/write-outreach/:id/refine
-  // =====================================================
 
   @Post(':id/refine')
-  @HttpCode(HttpStatus.OK)
-  async refine(
-    @Param('id') generationId: string,
-    @Body() body: RefineInput,
-  ): Promise<any> {
-    // TODO: Implement refine logic
-    return {
-      success: true,
-      message: 'Refine endpoint placeholder',
-    };
+  refine(@Param('id') id: string, @Body() body: any, @Headers('x-user-id') userId?: string) {
+    return this.generations.refine(id, this.userId(userId, body?.userId), body?.channel, body?.instruction);
   }
-
-  // =====================================================
-  // Adjust Tone Endpoint
-  // =====================================================
-  // POST /api/write-outreach/:id/adjust-tone
-  // =====================================================
 
   @Post(':id/adjust-tone')
-  @HttpCode(HttpStatus.OK)
-  async adjustTone(
-    @Param('id') generationId: string,
-    @Body() body: AdjustToneInput,
-  ): Promise<any> {
-    // TODO: Implement tone adjustment logic
-    return {
-      success: true,
-      message: 'Adjust tone endpoint placeholder',
-    };
+  adjustTone(@Param('id') id: string, @Body() body: any, @Headers('x-user-id') userId?: string) {
+    return this.generations.adjustTone(id, this.userId(userId, body?.userId), body?.channel, body?.tone);
   }
-
-  // =====================================================
-  // History List Endpoint
-  // =====================================================
-  // GET /api/write-outreach/history
-  // =====================================================
 
   @Get('history')
-  @HttpCode(HttpStatus.OK)
-  async history(
-    @Query() query: any,
-  ): Promise<any> {
-    // TODO: Implement history listing
-    const page = query.page || 1;
-    const limit = query.limit || 20;
-    return {
-      success: true,
-      data: {
-        items: [],
-        total: 0,
-        page,
-        lastPage: 0,
-        hasMore: false,
-      },
-    };
+  history(@Query() query: any, @Headers('x-user-id') userId?: string) {
+    return this.generations.getHistory(this.userId(userId), query);
   }
-
-  // =====================================================
-  // History Detail Endpoint
-  // =====================================================
-  // GET /api/write-outreach/history/:id
-  // =====================================================
 
   @Get('history/:id')
-  @HttpCode(HttpStatus.OK)
-  async detail(
-    @Param('id') generationId: string,
-  ): Promise<any> {
-    // TODO: Implement generation detail retrieval
-    return {
-      success: true,
-      data: null,
-    };
+  detail(@Param('id') id: string, @Headers('x-user-id') userId?: string) {
+    return this.generations.detail(id, this.userId(userId));
   }
-
-  // =====================================================
-  // Select Channel Endpoint
-  // =====================================================
-  // PATCH /api/write-outreach/:id/select
-  // =====================================================
 
   @Patch(':id/select')
-  @HttpCode(HttpStatus.OK)
-  async selectChannel(
-    @Param('id') generationId: string,
-    @Body() body: SelectChannelInput,
-  ): Promise<any> {
-    // TODO: Persist the channel selection
-    const { selectedChannel } = body;
-    return {
-      success: true,
-      data: {
-        generationId,
-        selectedChannel,
-      },
-    };
+  select(@Param('id') id: string, @Body() body: any, @Headers('x-user-id') userId?: string) {
+    return this.generations.selectChannel(id, this.userId(userId, body?.userId), body?.selectedChannel);
   }
 
-  // =====================================================
-  // Export Endpoint
-  // =====================================================
-  // GET /api/write-outreach/:id/export
-  // =====================================================
-
   @Get(':id/export')
-  @HttpCode(HttpStatus.OK)
   async export(
-    @Param('id') generationId: string,
-    @Query() query: { scope?: string; format?: string },
-  ): Promise<any> {
-    // TODO: Implement export logic
-    return {
-      success: true,
-      data: {
-        content: 'Export content placeholder',
-        contentType: 'text/plain',
-        filename: `write-outreach-${generationId}.txt`,
-      },
-    };
+    @Param('id') id: string,
+    @Query() query: any,
+    @Headers('x-user-id') userId: string | undefined,
+    @Res() response: Response,
+  ) {
+    const format = query.format || 'txt';
+    if (format !== 'txt') throw new BadRequestException('Only txt export is supported');
+    const result = await this.generations.export(id, this.userId(userId), query.scope || 'selected');
+    response.setHeader('Content-Type', result.data.contentType);
+    response.setHeader('Content-Disposition', `attachment; filename="${result.data.filename}"`);
+    return response.send(result.data.content);
   }
 }

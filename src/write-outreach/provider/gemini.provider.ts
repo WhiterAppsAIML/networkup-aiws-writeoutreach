@@ -1,81 +1,51 @@
-// Write Outreach - AI Provider Adapter
-// ====================================
-// Separate provider adapter for the Google Gemini AI.
-// Decouples prompt-building, business logic, and storage from a specific LLM SDK.
-// Uses the already-configured Gemini model from the host repository.
-
+import { Injectable } from '@nestjs/common';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { Tone, Channel, EmailContent, LinkedInContent, GenerationResponse, validateGenerationResponse } from './types';
+import { GenerationResponse } from '../types';
+import { validateGenerationResponse } from '../prompt/prompt-builder.service';
 
-// Read Gemini configuration from environment
-function getGeminiApiKey(): string {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) {
-    throw new Error('[WriteOutreach] Missing required environment variable: GEMINI_API_KEY');
-  }
-  return key;
-}
-
-function getGeminiModelName(): string {
-  return process.env.GEMINI_MODEL || 'gemini-2.0-flash';
-}
-
+@Injectable()
 export class GeminiProviderAdapter {
-  private genAI: GoogleGenerativeAI;
-  private model: any;
+  private readonly jsonModel: any;
+  private readonly textModel: any;
+  private lastRequestAt = 0;
 
   constructor() {
-    this.genAI = new GoogleGenerativeAI(getGeminiApiKey());
-    this.model = this.genAI.getGenerativeModel({
-      model: getGeminiModelName(),
-      generationConfig: {
-        temperature: 0.1, // low temperature for consistent JSON output
-        maxOutputTokens: 1024,
-        responseMimeType: 'application/json', // forces pure JSON, no markdown fences
-      },
+    const key = process.env.GEMINI_API_KEY;
+    if (!key) throw new Error('GEMINI_API_KEY is required');
+    const client = new GoogleGenerativeAI(key);
+    const modelName = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+    this.jsonModel = client.getGenerativeModel({
+      model: modelName,
+      generationConfig: { temperature: 0.3, maxOutputTokens: 1800, responseMimeType: 'application/json' },
+    });
+    this.textModel = client.getGenerativeModel({
+      model: modelName,
+      generationConfig: { temperature: 0.3, maxOutputTokens: 1800 },
     });
   }
 
-  /** Invoke the AI provider with the given prompt and return parsed response */
-  async generateContent(prompt: string): Promise<GenerationResponse> {
-    // Check rate limit
-    const now = Date.now();
-    const lastRequest = (this as any).lastRequestTime || 0;
-    const minInterval = 4000; // respects Gemini free tier: 15 req/min
-    if (now - lastRequest < minInterval) {
-      await new Promise(resolve => setTimeout(resolve, minInterval - (now - lastRequest)));
+  private async call(prompt: string, jsonMode = false): Promise<string> {
+    const elapsed = Date.now() - this.lastRequestAt;
+    if (elapsed < 4000) await new Promise(resolve => setTimeout(resolve, 4000 - elapsed));
+    this.lastRequestAt = Date.now();
+    const result = await (jsonMode ? this.jsonModel : this.textModel).generateContent(prompt);
+    return result.response.text().trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
+  }
+
+  async generate(prompt: string): Promise<GenerationResponse> {
+    const raw = await this.call(prompt, true);
+    let parsed: unknown;
+    try { parsed = JSON.parse(raw); }
+    catch {
+      const match = raw.match(/\{[\s\S]*\}/);
+      if (!match) throw new Error('Gemini returned invalid JSON');
+      parsed = JSON.parse(match[0]);
     }
-    (this as any).lastRequestTime = Date.now();
+    if (!validateGenerationResponse(parsed)) throw new Error('Gemini response did not match the expected outreach schema');
+    return parsed as GenerationResponse;
+  }
 
-    try {
-      const result = await this.model.generateContent(prompt);
-      const rawText = result.response.text();
-
-      // Strip any accidental markdown fences
-      const cleaned = rawText.replace(/```json|```/gi, '').trim();
-
-      let parsed: any;
-      try {
-        parsed = JSON.parse(cleaned);
-      } catch (parseError) {
-        // Try to extract JSON from the response if it's not pure
-        const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          parsed = JSON.parse(jsonMatch[0]);
-        } else {
-          throw new Error('No valid JSON found in LLM response');
-        }
-      }
-
-      // Validate structured output
-      if (!validateGenerationResponse(parsed)) {
-        throw new Error('LLM response does not match expected schema');
-      }
-
-      return parsed as GenerationResponse;
-    } catch (err) {
-      const errorMessage = (err as Error).message || 'AI provider error';
-      throw new Error(`AI provider failure: ${errorMessage}`);
-    }
+  async generateText(prompt: string): Promise<string> {
+    return this.call(prompt);
   }
 }

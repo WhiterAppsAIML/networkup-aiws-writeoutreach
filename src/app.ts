@@ -1,27 +1,27 @@
-// Write Outreach - Main Application Entry Point
-// ==============================================
 import 'reflect-metadata';
+import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
-import { WriteOutreachModule } from './write-outreach/module';
-import { DatabaseService } from './database/database.service';
+import { Module, Controller, Get } from '@nestjs/common';
+import { WriteOutreachModule } from './write-outreach/write-outreach.module';
 
-async function bootstrap() {
-  const app = await NestFactory.create(WriteOutreachModule, {
-    cors: {
-      origin: '*',
-    },
-  });
-
-  // Initialize database connection
-  const databaseService = new DatabaseService();
-  await databaseService.initialize();
-
-  const port = process.env.PORT || 3000;
-  await app.listen(port);
-  console.log(`Write Outreach API running on port ${port}`);
+@Controller()
+class HealthController {
+  @Get('health')
+  health() { return { status: 'ok', service: 'write-outreach' }; }
 }
 
-bootstrap().catch(err => {
-  console.error('Failed to start Write Outreach API:', err);
+@Module({ imports: [WriteOutreachModule], controllers: [HealthController] })
+class AppModule {}
+
+async function bootstrap(): Promise<void> {
+  const app = await NestFactory.create(AppModule, { cors: { origin: process.env.CORS_ORIGIN?.split(',') || false } });
+  app.setGlobalPrefix('');
+  const port = Number(process.env.PORT || 3000);
+  await app.listen(port, '0.0.0.0');
+  console.log(`Write Outreach API listening on port ${port}`);
+}
+
+bootstrap().catch(error => {
+  console.error('Failed to start Write Outreach API:', error);
   process.exit(1);
 });

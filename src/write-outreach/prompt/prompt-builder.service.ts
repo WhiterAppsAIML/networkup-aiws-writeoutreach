@@ -46,21 +46,22 @@ export function buildUserPrompt(
 ${valueProposition}
 `;
 
-  const channelSpecificGuidance = selectedChannel === Channel.Email
-    ? `
+  const channelSpecificGuidance = `
 ### Email-Specific Guidelines
-- Include a subject line (max 60 characters)
-- Body should be 100-160 words
-- Use a professional greeting (e.g., "Dear ${leadName}" or "Hello ${leadName}")
+- Include a subject line (maximum 60 characters)
+- Email body should be approximately 100-160 words
+- Use a professional greeting addressed to ${leadName}
 - Structure: personalized greeting -> relevant introduction -> business problem/opportunity -> value proposition -> natural CTA -> professional closing
-- Include a short descriptor (3-8 words) summarizing the email's angle`
-    : `
+- Include a short descriptor (3-8 words) summarizing the email's angle
+
 ### LinkedIn-Specific Guidelines
-- Message should be 50-100 words
-- Use a concise greeting
-- Structure: personalized greeting -> relevant professional context -> concise value proposition -> natural CTA
-- Keep it brief enough for the LinkedIn inbox
-- Include a short descriptor (3-8 words) summarizing the message's angle`;
+- LinkedIn message should be approximately 50-100 words
+- Use a concise greeting and relevant professional context
+- Communicate the value proposition briefly, followed by a natural CTA
+- Keep it suitable for a LinkedIn inbox
+- Include a short descriptor (3-8 words) summarizing the message's angle
+
+Generate BOTH channels in the same response. The selected channel is ${selectedChannel}; it does not mean the other channel should be omitted.`;
 
   return `
 ${buildSystemPrompt()}

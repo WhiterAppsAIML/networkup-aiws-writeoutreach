@@ -34,7 +34,7 @@ export function toneToString(tone: Tone): string {
 export function parseTone(value: string): Tone | null {
   const lower = value.toLowerCase().replace(/\s+/g, '');
   const toneMap: Record<string, Tone> = {
-    'professionalandirect': Tone.ProfessionalAndDirect,
+    'professional&direct': Tone.ProfessionalAndDirect,
     'friendlyandconversational': Tone.FriendlyAndConversational,
     'persuasiveandconfident': Tone.PersuasiveAndConfident,
     'consultative': Tone.Consultative,
